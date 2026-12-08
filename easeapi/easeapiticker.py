@@ -5,6 +5,8 @@ import threading
 import websocket
 from urllib.parse import urlencode
 
+from easeapi._network import ipv4_only
+
 logger = logging.getLogger(__name__)
 
 class EaseApiTicker:
@@ -26,7 +28,7 @@ class EaseApiTicker:
     EXCHANGE_BFO = "bfo"  # BSE Futures & Options
     EXCHANGE_INDEX = "index"  # NSE Indices (e.g. Nifty 50)
     
-    def __init__(self, app_key, client_id, auth_token):
+    def __init__(self, app_key, client_id, auth_token, enable_ipv6=False):
         """
         Initialize the EaseApiTicker.
         
@@ -38,10 +40,15 @@ class EaseApiTicker:
             Your client ID
         auth_token : str
             Your authentication token
+        enable_ipv6 : bool, optional
+            Allow IPv6 connections. Defaults to `False`, so the client
+            connects over IPv4 only. Set it to `True` to let the operating
+            system pick IPv4 or IPv6 (dual stack).
         """
         self.app_key = app_key
         self.client_id = client_id
         self.auth_token = auth_token
+        self.enable_ipv6 = bool(enable_ipv6)
         self.ws = None
         self.ws_thread = None
         
@@ -109,9 +116,14 @@ class EaseApiTicker:
             on_close=self._on_close
         )
         
-        self.ws_thread = threading.Thread(target=self.ws.run_forever, kwargs={'ping_interval': 30})
+        self.ws_thread = threading.Thread(target=self._run_forever, kwargs={'ping_interval': 30})
         self.ws_thread.daemon = True
         self.ws_thread.start()
+
+    def _run_forever(self, **kwargs):
+        """Run the WebSocket loop over IPv4 unless IPv6 is enabled."""
+        with ipv4_only(not self.enable_ipv6):
+            self.ws.run_forever(**kwargs)
     
     def _on_open(self, ws):
         """WebSocket on_open event handler."""
