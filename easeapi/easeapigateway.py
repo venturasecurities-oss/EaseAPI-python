@@ -10,6 +10,7 @@ from getmac import get_mac_address
 import uuid
 
 import easeapi.exceptions as ex
+from easeapi._network import ipv4_only
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ class EaseApiGateway:
         debug=False,
         timeout=None,
         disable_ssl=False,
+        enable_ipv6=False,
     ):
         """
         Initialise a new EaseApi Connect client instance.
@@ -65,10 +67,14 @@ class EaseApiGateway:
         a request to complete before it fails. Defaults to 7 seconds
         - `disable_ssl` disables the SSL verification while making a request.
         If set requests won't throw SSLError if its set to custom `root` url without SSL.
+        - `enable_ipv6` allows IPv6 connections. It is `False` by default, so
+        the client connects over IPv4 only. Set it to `True` to let the
+        operating system pick IPv4 or IPv6 (dual stack).
         """
         self.debug = debug
         self.app_key = app_key
         self.disable_ssl = disable_ssl
+        self.enable_ipv6 = bool(enable_ipv6)
 
         self.root = root or self._default_root_uri
         self.timeout = timeout or self._default_timeout
@@ -214,7 +220,7 @@ class EaseApiGateway:
             url = uri
 
         # Custom headers
-        default_headers = {"User-Agent": "EaseApi-python/1.0.0", "X-EaseApi-Version": "1"}
+        default_headers = {"User-Agent": "EaseApi-python/1.1.0", "X-EaseApi-Version": "1"}
         if self.app_key:
             default_headers["x-app-key"] = self.app_key
 
@@ -239,17 +245,18 @@ class EaseApiGateway:
             query_params = params
 
         try:
-            r = self.reqsession.request(
-                method,
-                url,
-                json=params if (method in ["POST", "PUT"] and is_json) else None,
-                data=params if (method in ["POST", "PUT"] and not is_json) else None,
-                params=query_params,
-                headers=default_headers,
-                verify=not self.disable_ssl,
-                allow_redirects=True,
-                timeout=self.timeout,
-            )
+            with ipv4_only(not self.enable_ipv6):
+                r = self.reqsession.request(
+                    method,
+                    url,
+                    json=params if (method in ["POST", "PUT"] and is_json) else None,
+                    data=params if (method in ["POST", "PUT"] and not is_json) else None,
+                    params=query_params,
+                    headers=default_headers,
+                    verify=not self.disable_ssl,
+                    allow_redirects=True,
+                    timeout=self.timeout,
+                )
         except Exception as e:
             raise e
 

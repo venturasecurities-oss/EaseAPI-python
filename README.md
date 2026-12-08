@@ -23,6 +23,23 @@
 pip install ventura-easeapi
 ```
 
+### 🧩 Install from source
+
+Alternatively, clone the repository and install it in editable mode. The `-e`
+flag links the checked-out code to Python, so your program always runs the
+version in the clone — update the clone and nothing needs to be reinstalled:
+
+```bash
+git clone https://github.com/venturasecurities-oss/EaseAPI-python.git
+cd EaseAPI-python
+pip install -e .
+```
+
+**Upgrading from 1.0.x:** no code changes are required. The only behaviour
+change is that connections are now IPv4 only by default; if your environment
+has no IPv4 route to the API, pass `enable_ipv6=True` to `EaseApiGateway` /
+`EaseApiTicker`.
+
 ## 🚀 Quick Start
 
 1. **Register for API Keys**
@@ -40,6 +57,32 @@ easeapi = EaseApiGateway(
     debug=False
 )
 ```
+
+## 🌐 IPv4 / IPv6 Connections
+
+Connections are **IPv4 only by default**, so the SDK behaves the same on
+dual-stack and IPv4-only machines. To let the operating system pick IPv4 or
+IPv6 (dual stack), pass `enable_ipv6=True`:
+
+```python
+# HTTP APIs (default: IPv4 only)
+easeapi = EaseApiGateway(app_key="YOUR_APP_KEY", enable_ipv6=True)
+
+# WebSocket / ticker (default: IPv4 only)
+from easeapi import EaseApiTicker
+
+ticker = EaseApiTicker(
+    app_key=APP_KEY,
+    client_id=CLIENT_ID,
+    auth_token=AUTH_TOKEN,
+    enable_ipv6=True
+)
+```
+
+You only need this if your machine or network cannot reach the API over IPv4
+(for example an IPv6-only/NAT64 network, or DNS that returns only AAAA
+records). No environment variables or config files are involved — it is just
+the constructor argument.
 
 ## 🔑 Authentication Flow
 
